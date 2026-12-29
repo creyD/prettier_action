@@ -85,6 +85,10 @@ inputs:
     description: Include hidden files and folders when matching files
     required: false
     default: false
+  use_repo_config:
+    description: Use the repository's Prettier configuration and .prettierignore, defaulting prettier_options to --write .
+    required: false
+    default: false
 
 runs:
   using: "composite"
@@ -116,6 +120,7 @@ runs:
         INPUT_GIT_IDENTITY: ${{ inputs.git_identity }}
         INPUT_ALLOW_OTHER_PLUGINS: ${{ inputs.allow_other_plugins }}
         INPUT_DOTGLOB: ${{ inputs.dotglob }}
+        INPUT_USE_REPO_CONFIG: ${{ inputs.use_repo_config }}
 
 branding:
   icon: "award"

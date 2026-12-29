@@ -66,6 +66,11 @@ if [ -n "$INPUT_PRETTIER_PLUGINS" ]; then
 fi
 )
 
+# Prettier discovers config and .prettierignore from the repository root.
+if [ "${INPUT_USE_REPO_CONFIG:-false}" = "true" ] && [ "$INPUT_PRETTIER_OPTIONS" = "--write **/*.js" ]; then
+  INPUT_PRETTIER_OPTIONS="--write ."
+fi
+
 PRETTIER_RESULT=0
 echo "Prettifying files..."
 if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ]; then
