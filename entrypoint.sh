@@ -75,18 +75,45 @@ if [ "${INPUT_USE_REPO_CONFIG:-false}" = "true" ] && [ "$INPUT_PRETTIER_OPTIONS"
   INPUT_PRETTIER_OPTIONS="--write ."
 fi
 
+PRETTIER_IGNORE_ARGS=()
+if [ "$INPUT_ONLY_CHANGED" = true ] || [ "$INPUT_ONLY_CHANGED_PR" = true ]; then
+  if $INPUT_ONLY_CHANGED; then
+    BASE_BRANCH=HEAD~1
+  else
+    BASE_BRANCH="origin/${GITHUB_BASE_REF:?GITHUB_BASE_REF is required for only_changed_pr}"
+  fi
+
+  PRETTIER_IGNORE_FILE=$(mktemp)
+  PRETTIER_FILES=$(mktemp)
+  PRETTIER_CHANGED=$(mktemp)
+  ( cd "$PRETTIER_CWD" && git -c core.quotepath=off ls-files --cached --others --exclude-standard | sort -u ) > "$PRETTIER_FILES"
+  ( cd "$PRETTIER_CWD" && git -c core.quotepath=off diff --name-only --relative "$BASE_BRANCH...HEAD" | sort -u ) > "$PRETTIER_CHANGED"
+  {
+    if [ -f "$PRETTIER_CWD/.prettierignore" ] && [[ "$INPUT_PRETTIER_OPTIONS" != *--ignore-path* ]]; then
+      cat "$PRETTIER_CWD/.prettierignore"
+      echo
+    fi
+    comm -23 "$PRETTIER_FILES" "$PRETTIER_CHANGED"
+  } > "$PRETTIER_IGNORE_FILE"
+  rm -f "$PRETTIER_FILES" "$PRETTIER_CHANGED"
+  PRETTIER_IGNORE_ARGS=(--ignore-path "$PRETTIER_IGNORE_FILE")
+fi
+
 PRETTIER_RESULT=0
 echo "Prettifying files..."
 if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ]; then
-  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" $INPUT_PRETTIER_OPTIONS >/dev/null ) \
+  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS >/dev/null ) \
     || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> "$GITHUB_STEP_SUMMARY"
 else
   echo "Files:"
-  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" $INPUT_PRETTIER_OPTIONS ) \
+  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS ) \
     || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> "$GITHUB_STEP_SUMMARY"
 fi
 
 echo "Prettier result: $PRETTIER_RESULT"
+if [ -n "${PRETTIER_IGNORE_FILE:-}" ]; then
+  rm -f "$PRETTIER_IGNORE_FILE"
+fi
 
 # Removing the node_modules folder installed by the action
 if $INPUT_CLEAN_NODE_FOLDER; then
@@ -96,31 +123,6 @@ if $INPUT_CLEAN_NODE_FOLDER; then
   else
     echo "No node_modules/ folder."
   fi
-fi
-
-# If running under only_changed, reset every modified file that wasn't also modified in the last commit
-# This allows only_changed and dry to work together, and simplified the non-dry logic below
-if [ $INPUT_ONLY_CHANGED = true ] || [ $INPUT_ONLY_CHANGED_PR = true ] ; then
-  BASE_BRANCH=origin/$GITHUB_BASE_REF
-  if $INPUT_ONLY_CHANGED; then
-    BASE_BRANCH=HEAD~1
-  fi
-
-  echo "Resetting changes, removing changes to files not changed since $BASE_BRANCH"
-  # list of all files changed in the previous commit
-  git diff --name-only HEAD $BASE_BRANCH > /tmp/prev.txt
-  # list of all files with outstanding changes
-  git diff --name-only HEAD > /tmp/cur.txt
-
-  OLDIFS="$IFS"
-  IFS=$'\n'
-  # get all files that are in prev.txt that aren't also in cur.txt
-  for file in $(comm -1 -3 /tmp/prev.txt /tmp/cur.txt)
-  do
-    echo "resetting: $file"
-    git restore -- "$file"
-  done
-  IFS="$OLDIFS"
 fi
 
 if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ] && _git_changed; then
