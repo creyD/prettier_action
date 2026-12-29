@@ -10,7 +10,7 @@ fi
 # FUNCTIONS
 # Function for setting up git env in the docker container (copied from https://github.com/stefanzweifel/git-auto-commit-action/blob/master/entrypoint.sh)
 _git_setup ( ) {
-    cat <<- EOF > $HOME/.netrc
+    cat <<- EOF > "$HOME/.netrc"
       machine github.com
       login $GITHUB_ACTOR
       password $INPUT_GITHUB_TOKEN
@@ -18,7 +18,7 @@ _git_setup ( ) {
       login $GITHUB_ACTOR
       password $INPUT_GITHUB_TOKEN
 EOF
-    chmod 600 $HOME/.netrc
+    chmod 600 "$HOME/.netrc"
 
     # If GIT_IDENTITY="actor"
     if [ "$INPUT_GIT_IDENTITY" = "author" ]; then
@@ -52,7 +52,7 @@ cd "$GITHUB_ACTION_PATH"
 
 echo "Installing prettier..."
 
-npm install --silent --no-save --no-package-lock prettier@$INPUT_PRETTIER_VERSION
+npm install --silent --no-save --no-package-lock "prettier@$INPUT_PRETTIER_VERSION"
 
 # Install plugins
 if [ -n "$INPUT_PRETTIER_PLUGINS" ]; then
@@ -66,6 +66,7 @@ if [ -n "$INPUT_PRETTIER_PLUGINS" ]; then
             fi
         done
     fi
+    # shellcheck disable=SC2086 # allow multiple space-separated plugins
     npm install --silent --no-save --no-package-lock $INPUT_PRETTIER_PLUGINS
 fi
 )
@@ -119,10 +120,12 @@ PRETTIER_RESULT=0
 PRETTIER_LOG=$(mktemp)
 echo "Prettifying files..."
 if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ]; then
+  # shellcheck disable=SC2086 # allow glob expansion and option word splitting
   ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS 2>&1 ) | tee "$PRETTIER_LOG" >/dev/null
   PRETTIER_RESULT=${PIPESTATUS[0]}
 else
   echo "Files:"
+  # shellcheck disable=SC2086 # allow glob expansion and option word splitting
   ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS 2>&1 ) | tee "$PRETTIER_LOG"
   PRETTIER_RESULT=${PIPESTATUS[0]}
 fi
@@ -177,14 +180,14 @@ if _git_changed; then
     echo "Unpretty Files Changes:"
     git diff
     if $INPUT_NO_COMMIT; then
-        echo "There are changes that won't be commited, you can use an external job to do so."
+        echo "There are changes that won't be committed, you can use an external job to do so."
     else
         echo "Finishing dry-run. Exiting before committing."
         exit 1
     fi
   else
     if $INPUT_NO_COMMIT; then
-      echo "There are changes that won't be commited, you can use an external job to do so."
+      echo "There are changes that won't be committed, you can use an external job to do so."
       exit 0
     fi
 
@@ -206,6 +209,7 @@ if _git_changed; then
       else
           git commit -m "$INPUT_COMMIT_MESSAGE" --author="$GITHUB_ACTOR <$GITHUB_ACTOR@users.noreply.github.com>" ${INPUT_COMMIT_OPTIONS:+"$INPUT_COMMIT_OPTIONS"} || echo "No files added to commit"
       fi
+      # shellcheck disable=SC2086 # allow multiple space-separated push options
       git push origin ${INPUT_PUSH_OPTIONS:-}
     fi
     echo "Changes pushed successfully."

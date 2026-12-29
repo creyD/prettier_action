@@ -34,7 +34,7 @@ inputs:
     required: false
     default: "--write **/*.js"
   dry:
-    description: Running the script in dry mode just shows whether there are files that should be prettified or not
+    description: Runs the action in dry mode without committing or pushing; Prettier still runs with your options and fails on changes unless no_commit is also set
     required: false
     default: false
   no_commit:
