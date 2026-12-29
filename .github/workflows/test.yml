@@ -1,0 +1,72 @@
+name: Tests
+
+on:
+  push:
+    branches:
+      - dev
+      - master
+  pull_request:
+    branches:
+      - dev
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bats:
+    name: Bats and lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: ShellCheck
+        run: shellcheck entrypoint.sh tests/run_tests.sh tests/test_helper.bash
+
+      - name: Run actionlint
+        run: |
+          mkdir -p /tmp/actionlint
+          curl -sSLo /tmp/actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  /tmp/actionlint.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/actionlint.tar.gz -C /tmp/actionlint actionlint
+          /tmp/actionlint/actionlint -color
+
+      - name: Run Bats tests
+        run: ./tests/run_tests.sh
+
+  e2e:
+    name: End-to-end action (Prettier ${{ matrix.prettier_version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        prettier_version:
+          - "2.8.8"
+          - "3.6.2"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+
+      - name: Prepare fixture
+        run: |
+          mkdir -p e2e
+          printf '{"singleQuote": true}\n' > e2e/.prettierrc
+          printf 'const a="x";\n' > e2e/test.js
+          printf 'const b="y";\n' > e2e/test.ts
+
+      - name: Run action
+        uses: ./
+        with:
+          working_directory: e2e
+          prettier_version: ${{ matrix.prettier_version }}
+          prettier_options: --write .
+          no_commit: true
+
+      - name: Verify formatted files
+        run: |
+          test "$(cat e2e/test.js)" = "const a = 'x';"
+          test "$(cat e2e/test.ts)" = "const b = 'y';"
+          test ! -e node_modules
+          test ! -e e2e/node_modules
