@@ -46,9 +46,9 @@ inputs:
     required: false
     default: "latest"
   working_directory:
-    description: Specify a directory to cd into before installing prettier and running it
+    description: Specify a directory to run prettier in, relative to the repository root for example `app/`
     required: false
-    default: ${{ github.action_path }}
+    default: ""
   only_changed:
     description: Only prettify files changed in the last commit, can't be used with file_pattern!
     required: false
@@ -70,7 +70,7 @@ inputs:
     required: false
     default: ${{ github.token }}
   clean_node_folder:
-    description: Remove the node_modules folder before committing changes
+    description: Remove the node_modules folder installed by the action
     required: false
     default: true
   git_identity:

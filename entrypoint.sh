@@ -38,17 +38,21 @@ _git_changed() {
     [[ -n "$(git status -s)" ]]
 }
 
-(
-# PROGRAM
-# Changing to the directory
-if [ -z "$INPUT_WORKING_DIRECTORY" ] ; then
-  INPUT_WORKING_DIRECTORY=$GITHUB_ACTION_PATH
+PRETTIER_CWD="${INPUT_WORKING_DIRECTORY:-.}"
+PRETTIER_BIN="$GITHUB_ACTION_PATH/node_modules/.bin/prettier"
+
+if [ ! -d "$PRETTIER_CWD" ]; then
+  echo "Working directory not found: $PRETTIER_CWD"
+  exit 1
 fi
-cd "$INPUT_WORKING_DIRECTORY"
+
+(
+# Install prettier in the action directory so the repository stays clean
+cd "$GITHUB_ACTION_PATH"
 
 echo "Installing prettier..."
 
-npm install --silent prettier@$INPUT_PRETTIER_VERSION
+npm install --silent --no-save --no-package-lock prettier@$INPUT_PRETTIER_VERSION
 
 # Install plugins
 if [ -n "$INPUT_PRETTIER_PLUGINS" ]; then
@@ -62,11 +66,11 @@ if [ -n "$INPUT_PRETTIER_PLUGINS" ]; then
             fi
         done
     fi
-    npm install --silent $INPUT_PRETTIER_PLUGINS
+    npm install --silent --no-save --no-package-lock $INPUT_PRETTIER_PLUGINS
 fi
 )
 
-# Prettier discovers config and .prettierignore from the repository root.
+# Prettier discovers config and .prettierignore from the working directory.
 if [ "${INPUT_USE_REPO_CONFIG:-false}" = "true" ] && [ "$INPUT_PRETTIER_OPTIONS" = "--write **/*.js" ]; then
   INPUT_PRETTIER_OPTIONS="--write ."
 fi
@@ -74,30 +78,24 @@ fi
 PRETTIER_RESULT=0
 echo "Prettifying files..."
 if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ]; then
-  npx prettier $INPUT_PRETTIER_OPTIONS >/dev/null \
-    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> $GITHUB_STEP_SUMMARY
+  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" $INPUT_PRETTIER_OPTIONS >/dev/null ) \
+    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> "$GITHUB_STEP_SUMMARY"
 else
   echo "Files:"
-  npx prettier $INPUT_PRETTIER_OPTIONS \
-    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> $GITHUB_STEP_SUMMARY
+  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" $INPUT_PRETTIER_OPTIONS ) \
+    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> "$GITHUB_STEP_SUMMARY"
 fi
 
 echo "Prettier result: $PRETTIER_RESULT"
 
-# Removing the node_modules folder, so it doesn't get committed if it is not added in gitignore
+# Removing the node_modules folder installed by the action
 if $INPUT_CLEAN_NODE_FOLDER; then
   echo "Deleting node_modules/ folder..."
-  if [ -d 'node_modules' ]; then
-    rm -r node_modules/
+  if [ -d "$GITHUB_ACTION_PATH/node_modules" ]; then
+    rm -r "$GITHUB_ACTION_PATH/node_modules"
   else
     echo "No node_modules/ folder."
   fi
-fi
-
-if [ -f 'package-lock.json' ]; then
-  git checkout -- package-lock.json || echo "No package-lock.json file tracked by git."
-else
-  echo "No package-lock.json file."
 fi
 
 # If running under only_changed, reset every modified file that wasn't also modified in the last commit
