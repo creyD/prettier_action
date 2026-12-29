@@ -57,6 +57,10 @@ inputs:
     description: Only prettify files changed in the current PR.  If specified with only_changed, only_changed will take precedent. Can't be used with file_pattern!
     required: false
     default: false
+  only_show_changed:
+    description: Only show files changed by Prettier instead of all processed files
+    required: false
+    default: false
   prettier_plugins:
     description: Install Prettier plugins, i.e. `@prettier/plugin-php @prettier/plugin-other`
     required: false
@@ -100,6 +104,7 @@ runs:
         INPUT_PRETTIER_VERSION: ${{ inputs.prettier_version }}
         INPUT_ONLY_CHANGED: ${{ inputs.only_changed }}
         INPUT_ONLY_CHANGED_PR: ${{ inputs.only_changed_pr }}
+        INPUT_ONLY_SHOW_CHANGED: ${{ inputs.only_show_changed }}
         INPUT_PRETTIER_PLUGINS: ${{ inputs.prettier_plugins }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working_directory }}
         INPUT_GITHUB_TOKEN: ${{ inputs.github_token }}

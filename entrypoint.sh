@@ -65,9 +65,14 @@ fi
 
 PRETTIER_RESULT=0
 echo "Prettifying files..."
-echo "Files:"
-npx prettier $INPUT_PRETTIER_OPTIONS \
-  || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> $GITHUB_STEP_SUMMARY
+if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ]; then
+  npx prettier $INPUT_PRETTIER_OPTIONS >/dev/null \
+    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> $GITHUB_STEP_SUMMARY
+else
+  echo "Files:"
+  npx prettier $INPUT_PRETTIER_OPTIONS \
+    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> $GITHUB_STEP_SUMMARY
+fi
 
 echo "Prettier result: $PRETTIER_RESULT"
 
@@ -110,6 +115,11 @@ if [ $INPUT_ONLY_CHANGED = true ] || [ $INPUT_ONLY_CHANGED_PR = true ] ; then
     git restore -- "$file"
   done
   IFS="$OLDIFS"
+fi
+
+if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ] && _git_changed; then
+  echo "Changed files:"
+  git status --short | tee -a "$GITHUB_STEP_SUMMARY"
 fi
 
 # To keep runtime good, just continue if something was changed
