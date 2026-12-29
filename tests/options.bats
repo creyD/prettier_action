@@ -189,3 +189,69 @@ teardown() {
   [ ! -e "$TEST_ACTION/node_modules" ]
   [ -f "$TEST_REPO/node_modules/keep.txt" ]
 }
+
+@test "clean_node_folder false keeps action node_modules" {
+  mkdir -p "$TEST_REPO/node_modules"
+  printf 'keep\n' > "$TEST_REPO/node_modules/keep.txt"
+  export INPUT_CLEAN_NODE_FOLDER=false
+  export INPUT_NO_COMMIT=true
+
+  run run_action
+
+  [ "$status" -eq 0 ]
+  [ -x "$TEST_ACTION/node_modules/.bin/prettier" ]
+  [ -f "$TEST_REPO/node_modules/keep.txt" ]
+  [[ "$output" != *"Deleting node_modules"* ]]
+}
+
+@test "same_commit amends and force-pushes current commit" {
+  printf 'original\n' > "$TEST_REPO/script.js"
+  commit_repo "initial"
+  add_remote
+  export FAKE_PRETTIER_WRITE_TARGET=script.js
+  export INPUT_SAME_COMMIT=true
+
+  run run_action
+
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$TEST_REPO" rev-list --count HEAD)" -eq 1 ]
+  [ "$(git --git-dir="$TEST_ROOT/remote.git" rev-list --count main)" -eq 1 ]
+  [ "$(git -C "$TEST_REPO" log -1 --format=%s)" = "initial" ]
+  git --git-dir="$TEST_ROOT/remote.git" show main:script.js | grep -q '^formatted$'
+}
+
+@test "add_options are passed to git add" {
+  printf 'original\n' > "$TEST_REPO/script.js"
+  commit_repo "initial"
+  add_remote
+  printf 'new\n' > "$TEST_REPO/new.js"
+  export FAKE_PRETTIER_WRITE_TARGET=script.js
+  export INPUT_ADD_OPTIONS="--update"
+
+  run run_action
+
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$TEST_REPO" rev-list --count HEAD)" -eq 2 ]
+  git -C "$TEST_REPO" show --name-only --format= HEAD | grep -qx 'script.js'
+  ! git -C "$TEST_REPO" show --name-only --format= HEAD | grep -qx 'new.js'
+  [ "$(git -C "$TEST_REPO" status --porcelain new.js)" = "?? new.js" ]
+}
+
+@test "file_pattern limits staged files" {
+  mkdir -p "$TEST_REPO/src"
+  printf 'a\n' > "$TEST_REPO/src/a.js"
+  printf 'root\n' > "$TEST_REPO/root.js"
+  commit_repo "initial"
+  add_remote
+  printf 'changed\n' > "$TEST_REPO/root.js"
+  export FAKE_PRETTIER_WRITE_TARGET=src/a.js
+  export INPUT_FILE_PATTERN="src/*.js"
+
+  run run_action
+
+  [ "$status" -eq 0 ]
+  [ "$(git -C "$TEST_REPO" rev-list --count HEAD)" -eq 2 ]
+  git -C "$TEST_REPO" show --name-only --format= HEAD | grep -qx 'src/a.js'
+  ! git -C "$TEST_REPO" show --name-only --format= HEAD | grep -qx 'root.js'
+  [ "$(git -C "$TEST_REPO" status --porcelain root.js)" = " M root.js" ]
+}
