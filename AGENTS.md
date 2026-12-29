@@ -11,7 +11,7 @@ This repo is `creyD/prettier_action`, a composite GitHub Action used by thousand
    - `fix:` → patch
    - `feat:` → minor
    - `breaking:`, `BREAKING CHANGE:`, or `!:` → major
-   Other commits (docs, chore, ci) bump patch under the automatic SemVer workflow.
+   Commits with other prefixes (e.g. `docs:`, `test:`, `chore:`, `ci:`) do not trigger a release tag; the tagging workflow ignores them.
 5. All checks must pass before merge:
    - Bats tests
    - ShellCheck

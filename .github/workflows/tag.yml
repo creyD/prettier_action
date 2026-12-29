@@ -20,8 +20,27 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Check for release-worthy commits
+        id: release_check
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if {
+            if git rev-parse --verify -q "${BEFORE}^{commit}" >/dev/null && git merge-base --is-ancestor "$BEFORE" HEAD; then
+              git log --format=%B "$BEFORE..HEAD"
+            else
+              git log --format=%B -1 HEAD
+            fi
+          } | grep -Eq '(^fix(\([^)]+\))?!?:|^feat(\([^)]+\))?!?:|^breaking(\([^)]+\))?:|!:|BREAKING CHANGE:)'; then
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No fix/feat/breaking commits; skipping release tag."
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Calculate version
         id: git_version
+        if: steps.release_check.outputs.should_release == 'true'
         uses: codacy/git-version@877bb11b7a2ee44dcd7c0a03882c7037356e64e9 # 2.8.6
         with:
           release-branch: master
@@ -31,6 +50,7 @@ jobs:
           prefix: v
 
       - name: Create and push tag
+        if: steps.release_check.outputs.should_release == 'true'
         env:
           VERSION: ${{ steps.git_version.outputs.version }}
         run: |
