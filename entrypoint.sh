@@ -3,8 +3,7 @@
 # x would be for showing the commands before they are executed
 set -eu
 shopt -s globstar
-#if someone uses with: dotglob: tre, then the condition works
-if [ "$INPUT_DOTGLOB" = "true" ]; then
+if [ "${INPUT_DOTGLOB:-false}" = "true" ]; then
   shopt -s dotglob
 fi
 
