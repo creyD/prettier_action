@@ -1,0 +1,46 @@
+name: Bug report
+description: Report a problem with the action
+title: "[BUG]: "
+labels: ["bug"]
+
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Steps to reproduce and exact error/output.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Action version
+      placeholder: "e.g. v4.7.0 or dev"
+    validations:
+      required: true
+
+  - type: textarea
+    id: config
+    attributes:
+      label: Workflow and Prettier config
+      description: Relevant `with:` block and `.prettierrc` / `.prettierignore` if applicable.
+      render: yaml
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Paste log lines around the error, not only the summary.
+      render: shell
+    validations:
+      required: false
