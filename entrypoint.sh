@@ -99,6 +99,22 @@ if [ "$INPUT_ONLY_CHANGED" = true ] || [ "$INPUT_ONLY_CHANGED_PR" = true ]; then
   PRETTIER_IGNORE_ARGS=(--ignore-path "$PRETTIER_IGNORE_FILE")
 fi
 
+PLUGIN_LINKS=()
+if [ -n "$INPUT_PRETTIER_PLUGINS" ]; then
+  for plugin in $INPUT_PRETTIER_PLUGINS; do
+    plugin_pkg=$(printf '%s\n' "$plugin" | sed -E 's/^(@[^/]+\/[^@]+|[^@]+).*/\1/')
+    plugin_src="$GITHUB_ACTION_PATH/node_modules/$plugin_pkg"
+    plugin_dest="$PRETTIER_CWD/node_modules/$plugin_pkg"
+    [ -d "$plugin_src" ] || continue
+    if [ -e "$plugin_dest" ] || [ -L "$plugin_dest" ]; then
+      continue
+    fi
+    if mkdir -p "$(dirname "$plugin_dest")" 2>/dev/null && ln -s "$plugin_src" "$plugin_dest" 2>/dev/null; then
+      PLUGIN_LINKS+=("$plugin_dest")
+    fi
+  done
+fi
+
 PRETTIER_RESULT=0
 PRETTIER_LOG=$(mktemp)
 echo "Prettifying files..."
@@ -121,6 +137,15 @@ fi
 rm -f "$PRETTIER_LOG"
 if [ -n "${PRETTIER_IGNORE_FILE:-}" ]; then
   rm -f "$PRETTIER_IGNORE_FILE"
+fi
+if [ "${#PLUGIN_LINKS[@]}" -gt 0 ]; then
+  for plugin_link in "${PLUGIN_LINKS[@]}"; do
+    rm -f "$plugin_link"
+  done
+  for plugin_link in "${PLUGIN_LINKS[@]}"; do
+    rmdir "$(dirname "$plugin_link")" 2>/dev/null || true
+  done
+  rmdir "$PRETTIER_CWD/node_modules" 2>/dev/null || true
 fi
 
 if [ "$PRETTIER_RESULT" -ne 0 ] || [ "$PRETTIER_HAS_ERROR" = true ]; then
