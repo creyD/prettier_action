@@ -100,20 +100,35 @@ if [ "$INPUT_ONLY_CHANGED" = true ] || [ "$INPUT_ONLY_CHANGED_PR" = true ]; then
 fi
 
 PRETTIER_RESULT=0
+PRETTIER_LOG=$(mktemp)
 echo "Prettifying files..."
 if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ]; then
-  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS >/dev/null ) \
-    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> "$GITHUB_STEP_SUMMARY"
+  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS 2>&1 ) | tee "$PRETTIER_LOG" >/dev/null
+  PRETTIER_RESULT=${PIPESTATUS[0]}
 else
   echo "Files:"
-  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS ) \
-    || { PRETTIER_RESULT=$?; echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS"; exit 1; } >> "$GITHUB_STEP_SUMMARY"
+  ( cd "$PRETTIER_CWD" && "$PRETTIER_BIN" "${PRETTIER_IGNORE_ARGS[@]}" $INPUT_PRETTIER_OPTIONS 2>&1 ) | tee "$PRETTIER_LOG"
+  PRETTIER_RESULT=${PIPESTATUS[0]}
 fi
 
-echo "Prettier result: $PRETTIER_RESULT"
+PRETTIER_HAS_ERROR=false
+if grep -q '^\[error\]' "$PRETTIER_LOG"; then
+  PRETTIER_HAS_ERROR=true
+fi
+if [ "$INPUT_ONLY_SHOW_CHANGED" = "true" ] && { [ "$PRETTIER_RESULT" -ne 0 ] || [ "$PRETTIER_HAS_ERROR" = true ]; }; then
+  cat "$PRETTIER_LOG"
+fi
+rm -f "$PRETTIER_LOG"
 if [ -n "${PRETTIER_IGNORE_FILE:-}" ]; then
   rm -f "$PRETTIER_IGNORE_FILE"
 fi
+
+if [ "$PRETTIER_RESULT" -ne 0 ] || [ "$PRETTIER_HAS_ERROR" = true ]; then
+  echo "Problem running prettier with $INPUT_PRETTIER_OPTIONS" >> "$GITHUB_STEP_SUMMARY"
+  exit 1
+fi
+
+echo "Prettier result: $PRETTIER_RESULT"
 
 # Removing the node_modules folder installed by the action
 if $INPUT_CLEAN_NODE_FOLDER; then
