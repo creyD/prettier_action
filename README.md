@@ -162,6 +162,16 @@ jobs:
 
 More documentation for writing a workflow can be found [here](https://help.github.com/en/actions/automating-your-workflow-with-github-actions/workflow-syntax-for-github-actions).
 
+## Testing
+
+The test suite uses [Bats](https://github.com/bats-core/bats-core) with stubbed `npm`/Prettier binaries to exercise `entrypoint.sh` without network access. Run it locally with:
+
+```sh
+./tests/run_tests.sh
+```
+
+The GitHub Actions workflow in `.github/workflows/test.yml` runs ShellCheck, actionlint, the Bats tests, and end-to-end Prettier 2/3 matrix jobs against the local action. It uses standard `actions/checkout`/`uses: ./` steps and can also be run with `act` if your runner image provides `shellcheck`.
+
 ## Issues
 
 Please report all bugs and feature request using the [GitHub issues function](https://github.com/creyD/prettier_action/issues/new). Thanks!

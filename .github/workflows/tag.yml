@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.ref }}
           fetch-depth: 0
@@ -22,7 +22,7 @@ jobs:
 
       - name: Calculate version
         id: git_version
-        uses: codacy/git-version@2.8.6
+        uses: codacy/git-version@877bb11b7a2ee44dcd7c0a03882c7037356e64e9 # 2.8.6
         with:
           release-branch: master
           dev-branch: dev
