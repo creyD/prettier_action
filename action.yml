@@ -38,7 +38,7 @@ inputs:
     required: false
     default: false
   no_commit:
-    description: Can be used to avoid committing the changes (can be combined with dry mode, useful when another workflow steps commits after this commit anyways)
+    description: Can be used to avoid committing the changes; changes are left unstaged (can be combined with dry mode, useful when another workflow step commits after this step anyways)
     required: false
     default: false
   prettier_version:
